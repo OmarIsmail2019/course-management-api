@@ -5,25 +5,11 @@ trigger:
 - master
 
 variables:
-  # Azure Resource Manager service connection
   azureSubscription: 'test-course-api'
-
-  # Azure Web App name
   webAppName: 'TestCourseAPI'
-
-  # Resource group
-  resourceGroupName: 'YourResourceGroup'
-
-  # Deployment environment
   environmentName: 'Production'
-
-  # .NET SDK version
   dotnetVersion: '8.0.x'
-
-  # Agent image
   vmImageName: 'ubuntu-latest'
-
-  # Build configuration
   buildConfiguration: 'Release'
 
 stages:
@@ -44,33 +30,27 @@ stages:
 
     steps:
 
-    # Install .NET SDK
     - task: UseDotNet@2
       displayName: 'Install .NET SDK'
       inputs:
         packageType: 'sdk'
         version: $(dotnetVersion)
 
-    # Restore dependencies
     - script: dotnet restore
       displayName: 'Restore Dependencies'
 
-    # Build application
     - script: dotnet build --configuration $(buildConfiguration) --no-restore
       displayName: 'Build API'
 
-    # Run tests
     - script: dotnet test --configuration $(buildConfiguration) --no-build
       displayName: 'Run Unit Tests'
 
-    # Publish application
     - script: |
         dotnet publish --configuration $(buildConfiguration) \
           --no-build \
           --output $(Build.ArtifactStagingDirectory)/publish
       displayName: 'Publish API'
 
-    # Archive published files
     - task: ArchiveFiles@2
       displayName: 'Archive API Files'
       inputs:
@@ -80,7 +60,6 @@ stages:
         archiveFile: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
         replaceExistingArchive: true
 
-    # Publish artifact
     - publish: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
       artifact: drop
       displayName: 'Publish Build Artifact'
@@ -110,12 +89,15 @@ stages:
         deploy:
           steps:
 
-          # Deploy artifact to Azure App Service
+          - download: current
+            artifact: drop
+            displayName: 'Download Build Artifact'
+
           - task: AzureWebApp@1
             displayName: 'Deploy .NET API to Azure'
             inputs:
-              azureSubscription: $(azureSubscription)
+              azureSubscription: 'test-course-api'
               appType: 'webAppLinux'
-              appName: $(webAppName)
+              appName: 'TestCourseAPI'
               runtimeStack: 'DOTNETCORE|8.0'
               package: '$(Pipeline.Workspace)/drop/$(Build.BuildId).zip'
