@@ -1,0 +1,121 @@
+
+# ASP.NET Core Web API to Linux on Azure App Service
+
+trigger:
+- master
+
+variables:
+  # Azure Resource Manager service connection
+  azureSubscription: 'YourServiceConnectionName'
+
+  # Azure Web App name
+  webAppName: 'YourDotNetApi'
+
+  # Resource group
+  resourceGroupName: 'YourResourceGroup'
+
+  # Deployment environment
+  environmentName: 'Production'
+
+  # .NET SDK version
+  dotnetVersion: '8.0.x'
+
+  # Agent image
+  vmImageName: 'ubuntu-latest'
+
+  # Build configuration
+  buildConfiguration: 'Release'
+
+stages:
+
+# =========================
+# STAGE 1: BUILD & ARCHIVE
+# =========================
+
+- stage: Archive
+  displayName: 'Build and Archive API'
+
+  jobs:
+  - job: Build
+    displayName: 'Build ASP.NET Core API'
+
+    pool:
+      vmImage: $(vmImageName)
+
+    steps:
+
+    # Install .NET SDK
+    - task: UseDotNet@2
+      displayName: 'Install .NET SDK'
+      inputs:
+        packageType: 'sdk'
+        version: $(dotnetVersion)
+
+    # Restore dependencies
+    - script: dotnet restore
+      displayName: 'Restore Dependencies'
+
+    # Build application
+    - script: dotnet build --configuration $(buildConfiguration) --no-restore
+      displayName: 'Build API'
+
+    # Run tests
+    - script: dotnet test --configuration $(buildConfiguration) --no-build
+      displayName: 'Run Unit Tests'
+
+    # Publish application
+    - script: |
+        dotnet publish --configuration $(buildConfiguration) \
+          --no-build \
+          --output $(Build.ArtifactStagingDirectory)/publish
+      displayName: 'Publish API'
+
+    # Archive published files
+    - task: ArchiveFiles@2
+      displayName: 'Archive API Files'
+      inputs:
+        rootFolderOrFile: '$(Build.ArtifactStagingDirectory)/publish'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
+        replaceExistingArchive: true
+
+    # Publish artifact
+    - publish: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
+      artifact: drop
+      displayName: 'Publish Build Artifact'
+
+
+# =========================
+# STAGE 2: DEPLOY
+# =========================
+
+- stage: Deploy
+  displayName: 'Deploy API'
+
+  dependsOn: Archive
+  condition: succeeded()
+
+  jobs:
+  - deployment: Deploy
+    displayName: 'Deploy ASP.NET Core API'
+
+    environment: $(environmentName)
+
+    pool:
+      vmImage: $(vmImageName)
+
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+
+          # Deploy artifact to Azure App Service
+          - task: AzureWebApp@1
+            displayName: 'Deploy .NET API to Azure'
+            inputs:
+              azureSubscription: $(azureSubscription)
+              appType: 'webAppLinux'
+              appName: $(webAppName)
+              runtimeStack: 'DOTNETCORE|8.0'
+              package: '$(Pipeline.Workspace)/drop/$(Build.BuildId).zip'
