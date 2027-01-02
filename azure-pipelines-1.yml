@@ -6,7 +6,7 @@ trigger:
 
 variables:
   # Azure Resource Manager service connection
-  azureSubscription: 'YourServiceConnectionName'
+  azureSubscription: 'Azure-Subscription-Connection'
 
   # Azure Web App name
   webAppName: 'YourDotNetApi'
