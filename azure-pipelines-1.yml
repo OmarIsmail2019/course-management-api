@@ -9,7 +9,7 @@ variables:
   azureSubscription: 'test-course-api'
 
   # Azure Web App name
-  webAppName: 'YourDotNetApi'
+  webAppName: 'TestCourseAPI'
 
   # Resource group
   resourceGroupName: 'YourResourceGroup'
